@@ -1,6 +1,6 @@
 {
   "name": "@company/dsh-project-manager",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "DSH plugin: project workspace with per-project MCP config, scheduled skill runs and run history.",
   "type": "module",
@@ -22,6 +22,14 @@
     "skills"
   ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" }
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
   }
 }
