@@ -1,0 +1,48 @@
+# DSH Project Manager 插件
+
+参照 ppm-harness 的 DSH 插件规范开发的轻量插件：项目工作台 + 项目级 MCP 配置 + 每日定时触发 + Skill 参数统一配置 + 运行记录。
+
+## 功能
+1. **项目管理**：创建/编辑项目，内置 MCP 模板预填（mcp-jira / mcp-confluence / mcp-t-link / mcp-t-email / project-pm / knowledgebase / t-doc），可为每个项目改写 token
+2. **定时触发**：每个项目可设每日 HH:MM 自动触发（服务端 30s 扫描，页面关闭也执行），可整体启停
+3. **技能与参数**：技能=一条 shell 命令，支持 `{{project}}` 和 `{{参数名}}` 占位符；每个项目可为每个技能统一配置参数 JSON
+4. **运行记录**：手动/定时运行均落盘 `~/.dsh/dsh-project-manager/runs/`，工作台查看成功/失败徽标与完整日志
+
+## 文件结构
+```
+package.json        插件清单（dsh.bundle.patch 声明注入）
+cordis.patch.yml    向 DSH 宿主注入插件
+index.js            入口：export const inject + apply(ctx)
+hub.js              工作台路由(server.register prefix) + setInterval 调度 + 子进程执行
+store.js            数据存储(~/.dsh/dsh-project-manager/*.json, 原子写) + MCP 模板
+host-lifecycle.js   等待宿主 webServer 服务就绪
+private-state.js    原子 JSON 读写
+ui/                 工作台页面（原生 DOM，无构建步骤）
+```
+
+## 工作台入口
+插件激活后浏览器打开（DSH 宿主同源）：`/dsh-pm/`
+
+## API
+- `GET  /dsh-pm/api/bootstrap`  项目+技能+MCP模板
+- `POST/PUT/DELETE /dsh-pm/api/projects`
+- `POST/PUT/DELETE /dsh-pm/api/skills`
+- `GET/POST /dsh-pm/api/params`（项目×技能参数）
+- `POST /dsh-pm/api/run`、`GET /dsh-pm/api/runs`、`GET /dsh-pm/api/run?id=`
+- 写操作需带 `x-dsh-pm-csrf` 头（`api/session` 获取）
+
+## 部署到 TWork 沙箱
+1. 把整个 `dsh-plugin` 目录（或 `npm pack` 出的 `company-dsh-project-manager-0.1.0.tgz`）上传到沙箱
+2. 在沙箱内按 DSH 宿主的插件安装方式装载（与 ppm-harness 相同通道）：
+   - 若宿主从目录加载：把目录放入宿主插件目录，重启 DSH 服务
+   - 若走 GitLab 托管：把目录推送到内网 GitLab 新仓库，在宿主插件配置中指向该仓库（`ref: main`）
+3. 安装后在 DSH 会话中确认插件激活，浏览器访问 `/dsh-pm/` 进入工作台
+
+## 验证
+```bash
+node --check index.js && node --check hub.js && node --check store.js   # 语法
+npm pack --ignore-scripts                                               # 打包 tgz
+```
+
+## 版本
+- 0.1.0（2026-12-07）：首版。项目/MCP/定时/参数/运行记录全量落地。

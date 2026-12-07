@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "project": {
+    "name": "千岛湖",
+    "jira_key": "QDH"
+  },
+  "date": "2026-09-14",
+  "phase": "SR4A",
+  "actual": {
+    "fr_developed": 0,
+    "fr_verified": 0,
+    "checklist_sw_completed": null,
+    "checklist_val_completed": null,
+    "block_resolved": 0,
+    "dsi": 1006.99
+  },
+  "plan": {
+    "fr_development": 10,
+    "fr_verification": 10,
+    "checklist_sw": null,
+    "checklist_val": null,
+    "block_resolution": 0,
+    "dsi_reduction": 50
+  },
+  "snapshot": {
+    "fr_total": 327,
+    "fr_undeveloped": 43,
+    "fr_verified_total": 2,
+    "checklist_total": null,
+    "checklist_sw_remaining": null,
+    "checklist_val_remaining": null,
+    "block_remaining": 0,
+    "dsi_gap": 462.99
+  },
+  "source": {
+    "jira": "rest-changelog",
+    "dsi": "get_project_dsi2"
+  },
+  "recorded_at": "2026-09-14T20:39:30+08:00"
+}

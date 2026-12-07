@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "project": {
+    "name": "P80A Pro NA OM",
+    "jira_key": "AVTPNPNAOM"
+  },
+  "date": "2026-09-15",
+  "phase": "SR4A",
+  "actual": {
+    "fr_developed": 0,
+    "fr_verified": 1,
+    "checklist_sw_completed": null,
+    "checklist_val_completed": null,
+    "block_resolved": 0,
+    "dsi": 611.1
+  },
+  "plan": {
+    "fr_development": 10,
+    "fr_verification": 10,
+    "checklist_sw": null,
+    "checklist_val": null,
+    "block_resolution": 0,
+    "dsi_reduction": 50
+  },
+  "snapshot": {
+    "fr_total": 945,
+    "fr_undeveloped": 40,
+    "fr_verified_total": 37,
+    "checklist_total": null,
+    "checklist_sw_remaining": null,
+    "checklist_val_remaining": null,
+    "block_remaining": 0,
+    "dsi_gap": 67.1
+  },
+  "source": {
+    "jira": "rest-changelog",
+    "dsi": "get_project_dsi2"
+  },
+  "recorded_at": "2026-09-15T14:45:30+08:00"
+}

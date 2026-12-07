@@ -1,0 +1,25 @@
+{
+  "name": "@company/dsh-project-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DSH plugin: project workspace with per-project MCP config, scheduled skill runs and run history.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "host-lifecycle.js",
+    "private-state.js",
+    "store.js",
+    "hub.js",
+    "cordis.patch.yml",
+    "ui",
+    "skills"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  }
+}

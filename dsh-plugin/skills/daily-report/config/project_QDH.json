@@ -1,0 +1,73 @@
+{
+  "project_name": "千岛湖",
+  "project_short": "千岛湖",
+  "jira_key": "QDH",
+  "config_alias": "QDH",
+  "to": ["linxiao.lan@tcl.com"],
+  "cc": [],
+  "milestones": {
+    "FC": "2026-08-27",
+    "SR4A": "2026-09-18",
+    "SR5": "2026-11-27"
+  },
+  "spm": "LLX",
+  "vpm": "MYY",
+  "idh_name": "IDH",
+  "plans": {
+    "fr_dev": 10,
+    "fr_verify": 10,
+    "checklist": 25,
+    "defect_fc": 20,
+    "defect_sr4a": 20,
+    "defect_sr5": 20,
+    "dsi_reduce": 50
+  },
+  "targets": {
+    "fr_dev_fc": 90,
+    "checklist_sw": 95,
+    "checklist_val": 95,
+    "dsi_sr4a": 544,
+    "dsi_sr5": 136
+  },
+  "fields": {
+    "block_main": "customfield_11539",
+    "block_phase": "customfield_11518",
+    "category": "components"
+  },
+  "issue_types": {
+    "fr": "FR",
+    "checklist": "FC Checklist",
+    "defect": "Defect"
+  },
+  "exclude_labels": ["DSI-Excepted"],
+  "status_ids": {
+    "assigned": 10531,
+    "defined": 11781,
+    "in_work": 11782,
+    "delivered": 11770,
+    "verified": 11771,
+    "closed": 10535,
+    "rejected": 10103,
+    "deleted": 11772,
+    "postponed": 10528,
+    "verified_sw": 11769,
+    "se_assess": 21203,
+    "opened": 11767,
+    "resolve": 11768,
+    "not_start": 13000,
+    "pass": 12725,
+    "fail": 11908,
+    "na": 16111,
+    "val_pass": 18916,
+    "val_block": 18918,
+    "val_na": 18919
+  },
+  "sr4a_gate_mode": "spec",
+  "template_mode": "msg",
+  "block_category_map": {},
+  "history_json_dir": "data",
+  "history_retention_days": 7,
+  "sync_excel": true,
+  "history_excel": "History data.xlsx",
+  "progress_xlsx": "项目FR&Defect历史进度.xlsx"
+}
