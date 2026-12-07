@@ -5,11 +5,22 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const h = React.createElement;
+    const { useState, useEffect } = React;
     const TAB_TYPE = 'dsh-pm-workspace';
     let dockService;
     let t = key => ({ title: 'DSH 项目管理', open: '打开 DSH 项目管理', close: '关闭' })[key] || key;
 
     function Workspace({ tab, scope }) {
+      const [doc, setDoc] = useState('');
+      const [error, setError] = useState('');
+      useEffect(() => {
+        let alive = true;
+        fetch('/dsh-pm/api/standalone', { headers: { accept: 'application/json' } })
+          .then(r => r.json())
+          .then(data => { if (alive) data.ok ? setDoc(data.html) : setError(data.error || '工作台资源加载失败。'); })
+          .catch(err => { if (alive) setError(err?.message || '工作台资源加载失败。'); });
+        return () => { alive = false; };
+      }, []);
       return h('div', {
         style: { position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', background: '#f5f7fb' }
       },
@@ -23,11 +34,12 @@ window.__ModuleLoader__.load({
             onClick: () => dockService?.closeTab?.(tab.id, scope)
           }, '×')
         ),
-        h('iframe', {
-          src: '/dsh-pm/',
-          title: t('title'),
-          style: { flex: 1, width: '100%', border: 0, background: '#f5f7fb' }
-        })
+        error ? h('div', { style: { padding: 20, color: '#dc2626' } }, error) :
+          h('iframe', {
+            srcDoc: doc,
+            title: t('title'),
+            style: { flex: 1, width: '100%', border: 0, background: '#f5f7fb' }
+          })
       );
     }
 

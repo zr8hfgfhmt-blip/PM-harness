@@ -111,6 +111,24 @@ export function installHub(ctx, getService, options = {}) {
   }
 
   async function handleApi(req, res, route) {
+    if (route === 'api/standalone') {
+      // 把 UI 的 HTML/CSS/JS 内联成单页，供 DSH 侧栏 iframe 以 srcDoc 渲染，
+      // 避免 iframe 导航 /dsh-pm/ 触发沙箱 Ingress 的端口路由校验。
+      try {
+        const base = path.join(path.dirname(fileURLToPath(import.meta.url)), 'ui');
+        const [html, css, js] = await Promise.all([
+          readFile(path.join(base, 'page.html'), 'utf8'),
+          readFile(path.join(base, 'page.css'), 'utf8'),
+          readFile(path.join(base, 'page.js'), 'utf8')
+        ]);
+        const inlined = html
+          .replace(/<link rel="stylesheet" href="\/dsh-pm\/page\.css">/, `<style>${css}</style>`)
+          .replace(/<script src="\/dsh-pm\/page\.js"><\/script>/, `<script>${js}</script>`);
+        return send(res, 200, { ok: true, html: inlined });
+      } catch (error) {
+        return send(res, 503, { ok: false, error: `页面资源未完整安装：${error.message}` });
+      }
+    }
     if (route === 'api/session') return send(res, 200, { ok: true, csrf, mcpTemplate: MCP_TEMPLATE });
     if (route === 'api/bootstrap') {
       return send(res, 200, {

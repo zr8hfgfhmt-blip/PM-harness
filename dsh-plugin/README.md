@@ -45,6 +45,7 @@ npm pack --ignore-scripts                                               # 打包
 ```
 
 ## 版本
+- 0.1.4（2026-12-07）：侧栏面板不再 iframe 导航 /dsh-pm/（沙箱 Ingress 报 invalid port ""），改由 /dsh-pm/api/standalone 返回内联 HTML/CSS/JS，以 srcDoc 渲染。
 - 0.1.3（2026-12-07）：client.js 补齐 factory 返回 {inject:['slots','locale'],apply} 与 ctx.slots.inject('shell.overlay',...) 包裹，悬浮球按 DSH 宿主约定注册。
 - 0.1.2（2026-12-07）：补齐 package.json 的 dsh.client 声明（platform web / immediately / inject ui-layout+locale），DSH 宿主据此加载 client.js，工作台才能出现在沙箱 DSH 界面侧栏与悬浮球。
 - 0.1.1（2026-12-07）：修复 DSH prefix 路由匹配（同时注册 /dsh-pm 与 /dsh-pm/，兼容宿主剥不剥前缀），前端资源/API 改绝对路径；注册 betterSidebar 侧栏 Tab 与悬浮球。
