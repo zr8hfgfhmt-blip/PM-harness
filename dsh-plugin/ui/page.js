@@ -16,7 +16,12 @@ async function api(path, { method = 'GET', body } = {}) {
     },
     body: body ? JSON.stringify(body) : undefined
   });
-  const data = await res.json().catch(() => ({ ok: false, error: '响应解析失败' }));
+  const raw = await res.text();
+  let data;
+  try { data = JSON.parse(raw); }
+  catch {
+    throw new Error(`响应不是 JSON (HTTP ${res.status}) 【${API_BASE + path.replace(/^\//, '')}】：${raw.slice(0, 500)}`);
+  }
   if (!data.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }

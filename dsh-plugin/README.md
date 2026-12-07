@@ -45,6 +45,7 @@ npm pack --ignore-scripts                                               # 打包
 ```
 
 ## 版本
+- 0.1.7（2026-12-07）：api() 非 JSON 响应改为抛出含 HTTP 状态、请求 URL 与响应原文前 500 字的错误，便于在沙箱面板直接看到 Ingress/宿主返回内容。
 - 0.1.6（2026-12-07）：沙箱实测发现 /ppm/dsh-pm/* 仍被 Ingress 拦（UI 渲染但 API 非 JSON），API 下沉到 /ppm/api/dsh-pm/*（宿主已放行的 /ppm/api/ 命名空间）。
 - 0.1.5（2026-12-07）：侧栏 UI 全部内嵌进 client.js（srcDoc），零页面资源请求；API 改走 /ppm/dsh-pm/* 同源前缀（ppm-harness 同款），彻底绕开 OpenSandbox Ingress。
 - 0.1.4（2026-12-07）：侧栏面板不再 iframe 导航 /dsh-pm/（沙箱 Ingress 报 invalid port ""），改由 /dsh-pm/api/standalone 返回内联 HTML/CSS/JS，以 srcDoc 渲染。
