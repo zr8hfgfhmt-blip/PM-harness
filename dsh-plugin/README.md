@@ -45,4 +45,5 @@ npm pack --ignore-scripts                                               # 打包
 ```
 
 ## 版本
+- 0.1.1（2026-12-07）：修复 DSH prefix 路由匹配（同时注册 /dsh-pm 与 /dsh-pm/，兼容宿主剥不剥前缀），前端资源/API 改绝对路径；注册 betterSidebar 侧栏 Tab 与悬浮球。
 - 0.1.0（2026-12-07）：首版。项目/MCP/定时/参数/运行记录全量落地。

@@ -5,8 +5,10 @@ let CSRF = '';
 let projects = [], skills = [];
 let mcpTemplate = null;
 
+const API_BASE = '/dsh-pm/';
+
 async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(`${path.startsWith('api/session') ? '' : ''}${path}`, {
+  const res = await fetch(API_BASE + path.replace(/^\//, ''), {
     method,
     headers: {
       'content-type': 'application/json',

@@ -163,10 +163,14 @@ export function installHub(ctx, getService, options = {}) {
     }
   }
 
-  const assets = new Map([['', 'page.html'], ['page.js', 'page.js'], ['page.css', 'page.css']]);
+  const assets = new Map([['', 'page.html'], ['/', 'page.html'], ['page.js', 'page.js'], ['page.css', 'page.css']]);
   const handler = async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    const route = url.pathname.slice(UI_ROUTE.length);
+    // DSH 宿主可能传入完整路径，也可能已剥掉 prefix；两种都兼容
+    let pathname = url.pathname;
+    if (pathname.startsWith(UI_ROUTE)) pathname = pathname.slice(UI_ROUTE.length);
+    else if (pathname.startsWith('/dsh-pm')) pathname = pathname.slice('/dsh-pm'.length);
+    const route = pathname.replace(/^\//, '') || '';
     if (route.startsWith('api/')) return handleApi(req, res, route);
     if (req.method === 'GET' && assets.has(route)) {
       const file = assets.get(route);
@@ -183,8 +187,10 @@ export function installHub(ctx, getService, options = {}) {
   };
 
   whenHostService(ctx, 'webServer', getService, (owner, server) => {
-    if (server.register) owner.effect(
-      () => server.register({ kind: 'prefix', path: UI_ROUTE, handler }), 'dsh-pm:routes');
+    if (!server.register) return;
+    // 同时注册带/不带尾斜杠：不同 DSH 宿主版本的 prefix 匹配行为不同
+    owner.effect(() => server.register({ kind: 'prefix', path: '/dsh-pm', handler }), 'dsh-pm:routes');
+    owner.effect(() => server.register({ kind: 'prefix', path: UI_ROUTE, handler }), 'dsh-pm:routes-slash');
   });
 
   void store.ready().catch(error => console.warn('[dsh-project-manager] store init failed:', error?.message));
