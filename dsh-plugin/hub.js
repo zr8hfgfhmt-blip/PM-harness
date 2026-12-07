@@ -166,7 +166,8 @@ export function installHub(ctx, getService, options = {}) {
     const url = new URL(req.url, 'http://localhost');
     // DSH 宿主可能传入完整路径，也可能已剥掉 prefix；两种都兼容
     let pathname = url.pathname;
-    if (pathname.startsWith('/ppm/dsh-pm')) pathname = pathname.slice('/ppm/dsh-pm'.length);
+    if (pathname.startsWith('/ppm/api/dsh-pm')) pathname = pathname.slice('/ppm/api/dsh-pm'.length);
+    else if (pathname.startsWith('/ppm/dsh-pm')) pathname = pathname.slice('/ppm/dsh-pm'.length);
     else if (pathname.startsWith(UI_ROUTE)) pathname = pathname.slice(UI_ROUTE.length);
     else if (pathname.startsWith('/dsh-pm')) pathname = pathname.slice('/dsh-pm'.length);
     const route = pathname.replace(/^\//, '') || '';
@@ -192,6 +193,7 @@ export function installHub(ctx, getService, options = {}) {
     owner.effect(() => server.register({ kind: 'prefix', path: '/dsh-pm', handler }), 'dsh-pm:routes');
     owner.effect(() => server.register({ kind: 'prefix', path: UI_ROUTE, handler }), 'dsh-pm:routes-slash');
     owner.effect(() => server.register({ kind: 'prefix', path: '/ppm/dsh-pm', handler }), 'dsh-pm:routes-ppm');
+    owner.effect(() => server.register({ kind: 'prefix', path: '/ppm/api/dsh-pm', handler }), 'dsh-pm:routes-ppm-api');
   });
 
   void store.ready().catch(error => console.warn('[dsh-project-manager] store init failed:', error?.message));

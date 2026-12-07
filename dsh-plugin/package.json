@@ -1,6 +1,6 @@
 {
   "name": "@company/dsh-project-manager",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "DSH plugin: project workspace with per-project MCP config, scheduled skill runs and run history.",
   "type": "module",
