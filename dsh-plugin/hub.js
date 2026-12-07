@@ -67,9 +67,7 @@ export function installHub(ctx, getService, options = {}) {
     const project = store.listProjects().find(p => p.id === projectId);
     if (!project || !project.enabled) return;
     const linked = Object.keys(store.getParams(projectId));
-    const skillIds = linked.length
-      ? linked
-      : store.listSkills().map(s => s.id);
+    const skillIds = linked.length ? linked : store.listSkills().map(s => s.id);
     for (const skillId of skillIds) await runSkill(projectId, skillId, 'scheduled');
   }
 
@@ -111,24 +109,6 @@ export function installHub(ctx, getService, options = {}) {
   }
 
   async function handleApi(req, res, route) {
-    if (route === 'api/standalone') {
-      // 把 UI 的 HTML/CSS/JS 内联成单页，供 DSH 侧栏 iframe 以 srcDoc 渲染，
-      // 避免 iframe 导航 /dsh-pm/ 触发沙箱 Ingress 的端口路由校验。
-      try {
-        const base = path.join(path.dirname(fileURLToPath(import.meta.url)), 'ui');
-        const [html, css, js] = await Promise.all([
-          readFile(path.join(base, 'page.html'), 'utf8'),
-          readFile(path.join(base, 'page.css'), 'utf8'),
-          readFile(path.join(base, 'page.js'), 'utf8')
-        ]);
-        const inlined = html
-          .replace(/<link rel="stylesheet" href="\/dsh-pm\/page\.css">/, `<style>${css}</style>`)
-          .replace(/<script src="\/dsh-pm\/page\.js"><\/script>/, `<script>${js}</script>`);
-        return send(res, 200, { ok: true, html: inlined });
-      } catch (error) {
-        return send(res, 503, { ok: false, error: `页面资源未完整安装：${error.message}` });
-      }
-    }
     if (route === 'api/session') return send(res, 200, { ok: true, csrf, mcpTemplate: MCP_TEMPLATE });
     if (route === 'api/bootstrap') {
       return send(res, 200, {
@@ -138,7 +118,7 @@ export function installHub(ctx, getService, options = {}) {
         mcpTemplate: MCP_TEMPLATE
       });
     }
-    if (!['api/projects', 'api/skills', 'api/params', 'api/run', 'api/runs', 'api/run'].includes(route)) {
+    if (!['api/projects', 'api/skills', 'api/params', 'api/run', 'api/runs'].includes(route)) {
       return send(res, 404, { ok: false, error: '未知操作。' });
     }
     if (req.headers['x-dsh-pm-csrf'] !== csrf) return send(res, 403, { ok: false, error: '页面已过期，请刷新。' });
@@ -162,6 +142,11 @@ export function installHub(ctx, getService, options = {}) {
         await store.setParams(body.projectId, body.skillId, body.params);
         return send(res, 200, { ok: true });
       }
+      if (route === 'api/run' && req.method === 'GET') {
+        const run = await store.getRun(new URL(req.url, 'http://x').searchParams.get('id'));
+        if (!run) return send(res, 404, { ok: false, error: '记录不存在。' });
+        return send(res, 200, { ok: true, run });
+      }
       if (route === 'api/run' && req.method === 'POST') {
         const run = await runSkill(body.projectId, body.skillId, 'manual');
         if (!run) return send(res, 404, { ok: false, error: '项目或技能不存在。' });
@@ -169,11 +154,6 @@ export function installHub(ctx, getService, options = {}) {
       }
       if (route === 'api/runs' && req.method === 'GET') {
         return send(res, 200, { ok: true, runs: await store.listRuns({ projectId: new URL(req.url, 'http://x').searchParams.get('projectId') || undefined }) });
-      }
-      if (route === 'api/run' && req.method === 'GET') {
-        const run = await store.getRun(new URL(req.url, 'http://x').searchParams.get('id'));
-        if (!run) return send(res, 404, { ok: false, error: '记录不存在。' });
-        return send(res, 200, { ok: true, run });
       }
       return send(res, 405, { ok: false, error: '不支持的请求方法。' });
     } catch (error) {
@@ -186,7 +166,8 @@ export function installHub(ctx, getService, options = {}) {
     const url = new URL(req.url, 'http://localhost');
     // DSH 宿主可能传入完整路径，也可能已剥掉 prefix；两种都兼容
     let pathname = url.pathname;
-    if (pathname.startsWith(UI_ROUTE)) pathname = pathname.slice(UI_ROUTE.length);
+    if (pathname.startsWith('/ppm/dsh-pm')) pathname = pathname.slice('/ppm/dsh-pm'.length);
+    else if (pathname.startsWith(UI_ROUTE)) pathname = pathname.slice(UI_ROUTE.length);
     else if (pathname.startsWith('/dsh-pm')) pathname = pathname.slice('/dsh-pm'.length);
     const route = pathname.replace(/^\//, '') || '';
     if (route.startsWith('api/')) return handleApi(req, res, route);
@@ -206,9 +187,11 @@ export function installHub(ctx, getService, options = {}) {
 
   whenHostService(ctx, 'webServer', getService, (owner, server) => {
     if (!server.register) return;
-    // 同时注册带/不带尾斜杠：不同 DSH 宿主版本的 prefix 匹配行为不同
+    // 每条 API 同时注册在 /dsh-pm 与 /ppm/dsh-pm 前缀下：
+    // 后者是 DSH WebServer 已知的 /ppm/* 同源路由前缀（ppm-harness 同款），避开沙箱 Ingress。
     owner.effect(() => server.register({ kind: 'prefix', path: '/dsh-pm', handler }), 'dsh-pm:routes');
     owner.effect(() => server.register({ kind: 'prefix', path: UI_ROUTE, handler }), 'dsh-pm:routes-slash');
+    owner.effect(() => server.register({ kind: 'prefix', path: '/ppm/dsh-pm', handler }), 'dsh-pm:routes-ppm');
   });
 
   void store.ready().catch(error => console.warn('[dsh-project-manager] store init failed:', error?.message));
