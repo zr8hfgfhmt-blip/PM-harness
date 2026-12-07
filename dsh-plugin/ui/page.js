@@ -44,8 +44,29 @@ function badge(status) {
 }
 
 // ---------- Tabs ----------
+function updateTabGate() {
+  const hasProject = projects.length > 0;
+  for (const btn of document.querySelectorAll('.tabs button')) {
+    const gated = ['skills', 'runs'].includes(btn.dataset.tab);
+    btn.disabled = gated && !hasProject;
+    btn.title = btn.disabled ? '请先创建一个项目' : '';
+    btn.style.opacity = btn.disabled ? '0.45' : '';
+    btn.style.cursor = btn.disabled ? 'not-allowed' : '';
+  }
+  if (!hasProject) {
+    const active = document.querySelector('.tabs button.active');
+    if (active && ['skills', 'runs'].includes(active.dataset.tab)) {
+      active.classList.remove('active');
+      document.querySelector('.tabs button[data-tab="projects"]').classList.add('active');
+      for (const section of document.querySelectorAll('main > section')) section.hidden = true;
+      $('tab-projects').hidden = false;
+    }
+  }
+}
+
 document.querySelectorAll('.tabs button').forEach(btn => {
   btn.onclick = () => {
+    if (btn.disabled) return;
     document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     for (const section of document.querySelectorAll('main > section')) section.hidden = true;
@@ -257,7 +278,7 @@ async function refresh() {
   const data = await api('api/bootstrap');
   CSRF = data.csrf;
   projects = data.projects; skills = data.skills; mcpTemplate = data.mcpTemplate;
-  renderProjects(); renderSkills();
+  renderProjects(); renderSkills(); updateTabGate();
 }
 
 (async function init() {
