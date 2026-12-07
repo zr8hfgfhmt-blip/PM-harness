@@ -5,7 +5,14 @@ let CSRF = '';
 let projects = [], skills = [];
 let mcpTemplate = null;
 
-const API_BASE = '/dsh-pm/';
+// 在 DSH 侧栏 iframe 内，必须以宿主页面地址为基准拼相对路径（ppm-harness 同款），
+// 否则 /ppm/api/... 绝对根路径会被 OpenSandbox Ingress 当成 /desktop/<uuid>/ 之外的路由误解析。
+let API_BASE = '/dsh-pm/api/';
+try {
+  if (window.self !== window.top) {
+    API_BASE = new URL('./ppm/api/dsh-pm/', window.parent.location.href).href;
+  }
+} catch { API_BASE = '/dsh-pm/api/'; }
 
 async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(API_BASE + path.replace(/^\//, ''), {
