@@ -78,15 +78,20 @@ export function installHub(ctx, getService, options = {}) {
         ok: true, csrf,
         projects: store.listProjects(),
         skills: nativeSkills,
+        mcp: store.getMcp(),
         mcpTemplate: MCP_TEMPLATE
       });
     }
-    if (!['api/projects', 'api/params', 'api/run', 'api/runs'].includes(route)) {
+    if (!['api/projects', 'api/params', 'api/mcp', 'api/run', 'api/runs'].includes(route)) {
       return send(res, 404, { ok: false, error: '未知操作。' });
     }
     if (req.headers['x-dsh-pm-csrf'] !== csrf) return send(res, 403, { ok: false, error: '页面已过期，请刷新。' });
     try {
       const body = await readBody(req);
+      if (route === 'api/mcp') {
+        if (req.method === 'GET') return send(res, 200, { ok: true, mcp: store.getMcp() });
+        if (req.method === 'POST') return send(res, 200, { ok: true, mcp: await store.setMcp(body.mcpJson ?? body) });
+      }
       if (route === 'api/projects') {
         if (req.method === 'POST') return send(res, 200, { ok: true, project: await store.createProject(body) });
         if (req.method === 'PUT') return send(res, 200, { ok: true, project: await store.updateProject(body.id, body) });

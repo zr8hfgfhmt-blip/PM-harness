@@ -34,7 +34,7 @@ export const MCP_TEMPLATE = {
 
 export function createStore(dataDir) {
   const file = name => path.join(dataDir, name);
-  const cache = { projects: [], params: {} };
+  const cache = { projects: [], params: {}, mcp: null };
   let loaded = false;
 
   async function load() {
@@ -43,12 +43,14 @@ export function createStore(dataDir) {
     await ensurePrivateDirectory(path.join(dataDir, 'runs'));
     cache.projects = await readPrivateJson(file('projects.json'), { missing: [] });
     cache.params = await readPrivateJson(file('params.json'), { missing: {} });
+    cache.mcp = await readPrivateJson(file('mcp.json'), { missing: null }) ?? MCP_TEMPLATE;
     loaded = true;
   }
 
   const persist = {
     projects: () => writePrivateJson(file('projects.json'), cache.projects),
-    params: () => writePrivateJson(file('params.json'), cache.params)
+    params: () => writePrivateJson(file('params.json'), cache.params),
+    mcp: () => writePrivateJson(file('mcp.json'), cache.mcp)
   };
 
   return {
@@ -60,9 +62,6 @@ export function createStore(dataDir) {
       const name = String(input.name || '').trim();
       if (!name) throw new Error('项目名不能为空。');
       if (cache.projects.some(p => p.name === name)) throw new Error('项目名已存在。');
-      let mcpJson = input.mcpJson;
-      if (!mcpJson || !String(mcpJson).trim()) mcpJson = JSON.stringify(MCP_TEMPLATE, null, 2);
-      try { JSON.parse(mcpJson); } catch { throw new Error('MCP 配置不是合法 JSON。'); }
       const scheduleTime = String(input.scheduleTime || '');
       if (scheduleTime && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(scheduleTime)) {
         throw new Error('定时时间格式应为 HH:MM。');
@@ -71,7 +70,6 @@ export function createStore(dataDir) {
         id: randomUUID(),
         name,
         description: String(input.description || ''),
-        mcpJson,
         scheduleTime,
         enabled: input.enabled !== false,
         createdAt: new Date().toISOString()
@@ -87,14 +85,13 @@ export function createStore(dataDir) {
       const name = String(input.name || '').trim();
       if (!name) throw new Error('项目名不能为空。');
       if (cache.projects.some(p => p.id !== id && p.name === name)) throw new Error('项目名已存在。');
-      try { JSON.parse(input.mcpJson); } catch { throw new Error('MCP 配置不是合法 JSON。'); }
       const scheduleTime = String(input.scheduleTime || '');
       if (scheduleTime && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(scheduleTime)) {
         throw new Error('定时时间格式应为 HH:MM。');
       }
       Object.assign(project, {
         name, description: String(input.description || ''),
-        mcpJson: input.mcpJson, scheduleTime,
+        scheduleTime,
         enabled: input.enabled !== false
       });
       await persist.projects();
@@ -108,6 +105,18 @@ export function createStore(dataDir) {
     },
 
     getParams(projectId) { return cache.params[projectId] || {}; },
+
+    getMcp() { return cache.mcp ?? MCP_TEMPLATE; },
+    async setMcp(mcpJson) {
+      await load();
+      let value;
+      try { value = typeof mcpJson === 'string' ? JSON.parse(mcpJson) : mcpJson; }
+      catch { throw new Error('MCP 配置不是合法 JSON。'); }
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('MCP 配置应为对象。');
+      cache.mcp = value;
+      await persist.mcp();
+      return cache.mcp;
+    },
     async setParams(projectId, skillId, params) {
       await load();
       if (!cache.projects.some(p => p.id === projectId)) throw new Error('项目不存在。');

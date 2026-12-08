@@ -117,7 +117,7 @@ $('project-table').addEventListener('click', e => {
     $('project-form-title').textContent = `编辑项目：${p.name}`;
     $('p-id').value = p.id; $('p-name').value = p.name; $('p-desc').value = p.description || '';
     $('p-schedule').value = p.scheduleTime || ''; $('p-enabled').value = p.enabled ? '1' : '0';
-    $('p-mcp').value = p.mcpJson; $('p-err').textContent = '';
+    $('p-err').textContent = '';
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } else if (btn.dataset.act === 'del') {
     if (confirm(`确认删除项目「${p.name}」？`)) {
@@ -133,8 +133,7 @@ function readProjectForm() {
     name: $('p-name').value,
     description: $('p-desc').value,
     scheduleTime: $('p-schedule').value.trim(),
-    enabled: $('p-enabled').value === '1',
-    mcpJson: $('p-mcp').value
+    enabled: $('p-enabled').value === '1'
   };
 }
 
@@ -153,9 +152,31 @@ function resetProjectForm() {
   $('project-form-title').textContent = '新建项目';
   $('p-id').value = ''; $('p-name').value = ''; $('p-desc').value = '';
   $('p-schedule').value = ''; $('p-enabled').value = '1';
-  $('p-mcp').value = mcpTemplate ? JSON.stringify(mcpTemplate, null, 2) : '';
   $('p-err').textContent = '';
 }
+
+// ---------- MCP ----------
+async function loadMcp() {
+  const { mcp } = await api('api/mcp');
+  $('m-mcp').value = JSON.stringify(mcp, null, 2);
+}
+$('m-save').onclick = async () => {
+  $('m-err').textContent = '';
+  try {
+    const { mcp } = await api('api/mcp', { method: 'POST', body: { mcpJson: $('m-mcp').value } });
+    $('m-mcp').value = JSON.stringify(mcp, null, 2);
+    $('m-err').textContent = 'MCP 已保存。';
+    setTimeout(() => { $('m-err').textContent = ''; }, 2000);
+  } catch (e) { $('m-err').textContent = e.message; }
+};
+$('m-reset').onclick = () => {
+  $('m-mcp').value = mcpTemplate ? JSON.stringify(mcpTemplate, null, 2) : '';
+  $('m-err').textContent = '';
+};
+$('tab-mcp').addEventListener('transitionend', () => {});
+document.querySelector('.tabs button[data-tab="mcp"]').addEventListener('click', () => {
+  if (!$('m-mcp').value) loadMcp().catch(e => { $('m-err').textContent = e.message; });
+});
 
 // ---------- 技能 ----------
 function renderSkills() {
@@ -256,6 +277,7 @@ async function refresh() {
   const data = await api('api/bootstrap');
   CSRF = data.csrf;
   projects = data.projects; skills = data.skills; mcpTemplate = data.mcpTemplate;
+  if (!$('m-mcp').value) $('m-mcp').value = JSON.stringify(data.mcp, null, 2);
   renderProjects(); renderSkills(); updateTabGate();
 }
 
@@ -264,8 +286,8 @@ async function refresh() {
     const session = await api('api/session');
     CSRF = session.csrf;
     mcpTemplate = session.mcpTemplate;
-    $('p-mcp').value = JSON.stringify(mcpTemplate, null, 2);
     await refresh();
+    loadMcp().catch(() => {});
   } catch (e) {
     document.querySelector('main').innerHTML =
       `<div class="card"><h2>初始化失败</h2><p class="muted">${esc(e.message)}。请确认插件 Host 服务已就绪后刷新页面。</p></div>`;

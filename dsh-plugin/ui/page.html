@@ -11,6 +11,7 @@
   <h1>DSH 项目管理</h1>
   <nav class="tabs">
     <button data-tab="projects" class="active">项目</button>
+    <button data-tab="mcp">MCP</button>
     <button data-tab="skills" disabled>Skill 参数</button>
     <button data-tab="runs">运行记录</button>
   </nav>
@@ -28,10 +29,6 @@
         <div class="col col-auto"><label>启用</label><select id="p-enabled"><option value="1">是</option><option value="0">否</option></select></div>
       </div>
       <div class="row"><div class="col"><label>简介</label><input id="p-desc"></div></div>
-      <div class="row"><div class="col">
-        <label>项目 MCP 配置（JSON，新建时已预填模板，请补齐空 token）</label>
-        <textarea id="p-mcp" rows="14" spellcheck="false"></textarea>
-      </div></div>
       <div class="row right">
         <button class="btn ghost" id="p-reset">重置</button>
         <button class="btn primary" id="p-save">保存项目</button>
@@ -39,6 +36,21 @@
       <div class="err" id="p-err"></div>
     </div>
     <div class="card"><h2>项目列表</h2><table id="project-table"></table></div>
+  </section>
+
+  <!-- MCP -->
+  <section id="tab-mcp" hidden>
+    <div class="card">
+      <h2>MCP 配置（全局，与项目无关）</h2>
+      <div class="row"><div class="col">
+        <textarea id="m-mcp" rows="18" spellcheck="false"></textarea>
+      </div></div>
+      <div class="row right">
+        <button class="btn ghost" id="m-reset">恢复默认模板</button>
+        <button class="btn primary" id="m-save">保存 MCP</button>
+      </div>
+      <div class="err" id="m-err"></div>
+    </div>
   </section>
 
   <!-- 技能 -->

@@ -3,7 +3,8 @@
 参照 ppm-harness 的 DSH 插件规范开发的轻量插件：项目工作台 + 项目级 MCP 配置 + 每日定时触发 + Skill 参数统一配置 + 运行记录。
 
 ## 功能
-1. **项目管理**：创建/编辑项目，内置 MCP 模板预填（mcp-jira / mcp-confluence / mcp-t-link / mcp-t-email / project-pm / knowledgebase / t-doc），可为每个项目改写 token
+1. **项目管理**：创建/编辑项目（名称、简介、定时、启停），不再在项目表单里配 MCP
+1b. **MCP 配置**：看板独立「MCP」页签，全局保存（预填 mcp-jira / mcp-confluence / mcp-t-link / mcp-t-email / project-pm / knowledgebase / t-doc 模板）
 2. **定时触发**：每个项目可设每日 HH:MM 自动触发（服务端 30s 扫描，页面关闭也执行），可整体启停
 3. **技能与参数**：向 DSH 注册「项目日报」与「Bug 跟催」。工作台按项目填写各 Skill 的业务输入。
 4. **运行记录**：项目启用定时后，已保存参数的 Skill 由 DSH 原生子代理执行，记录写入 `~/.dsh/dsh-project-manager/runs/`。当前输出为只读预览，执行依赖宿主可用的模型和只读 MCP 工具。项目 MCP JSON 目前只保存配置，尚未绑定到执行会话。
