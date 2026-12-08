@@ -2,88 +2,51 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { nativeSkills, validateInputs } from './native-skills.js';
 import { fileURLToPath } from 'node:url';
 import { whenHostService } from './host-lifecycle.js';
 import { createStore, MCP_TEMPLATE } from './store.js';
 
 const UI_ROUTE = '/dsh-pm/';
 const SCAN_INTERVAL_MS = 30_000;
-const RUN_TIMEOUT_MS = 3_600_000;
 
 export function installHub(ctx, getService, options = {}) {
-  const pluginDir = path.dirname(fileURLToPath(import.meta.url));
   const dataDir = options.dataDir || path.join(
     process.env.DSH_HOME || path.join(process.env.HOME || process.env.USERPROFILE || '.', '.dsh'),
     'dsh-project-manager');
   const store = createStore(dataDir);
   const csrf = randomBytes(24).toString('hex');
 
-  // ---------- 执行 ----------
-  function renderCommand(command, params, project) {
-    const values = { project: project?.name ?? '', cwd: pluginDir, ...(params || {}) };
-    let out = command;
-    for (const [k, v] of Object.entries(values)) out = out.replaceAll(`{{${k}}}`, String(v));
-    return out;
-  }
-
-  async function runSkill(projectId, skillId, triggerType) {
-    const project = store.listProjects().find(p => p.id === projectId);
-    const skill = store.listSkills().find(s => s.id === skillId);
-    if (!project || !skill) return null;
-    const params = store.getParams(projectId)[skillId] || {};
-    const command = renderCommand(skill.command, params, project);
-    const run = await store.appendRun({
-      projectId, skillId,
-      projectName: project.name, skillName: skill.name,
-      triggerType, command,
-      startedAt: new Date().toISOString()
-    });
-    void (async () => {
-      const started = Date.now();
-      try {
-        const output = await new Promise((resolve, reject) => {
-          const child = spawn(command, { shell: true, cwd: pluginDir, env: process.env });
-          let text = '';
-          child.stdout.on('data', d => { text += d; });
-          child.stderr.on('data', d => { text += d; });
-          const timer = setTimeout(() => child.kill('SIGKILL'), RUN_TIMEOUT_MS);
-          child.on('error', reject);
-          child.on('close', code => { clearTimeout(timer); resolve({ code, text }); });
-        });
-        const header = `[${new Date().toISOString()}] $ ${command}`;
-        const body = output.text.trim() || '(no output)';
-        const elapsed = ((Date.now() - started) / 1000).toFixed(1);
-        await store.finishRun(run.id, output.code === 0 ? 'success' : 'fail',
-          `${header}\n\n${body}\n\n[exit=${output.code} 耗时 ${elapsed}s]`);
-      } catch (error) {
-        await store.finishRun(run.id, 'fail', `[${run.command}] 执行异常：${error?.message ?? error}`);
-      }
-    })();
-    return run;
-  }
-
   async function runProjectScheduled(projectId) {
     const project = store.listProjects().find(p => p.id === projectId);
-    if (!project || !project.enabled) return;
-    const linked = Object.keys(store.getParams(projectId));
-    const skillIds = linked.length ? linked : store.listSkills().map(s => s.id);
-    for (const skillId of skillIds) await runSkill(projectId, skillId, 'scheduled');
+    if (!project?.enabled) return;
+    const configured = store.getParams(projectId);
+    for (const skill of nativeSkills.filter(item => Object.hasOwn(configured, item.id))) {
+      const run = await store.appendRun({ projectId, skillId: skill.id, projectName: project.name,
+        skillName: skill.label, triggerType: 'scheduled', startedAt: new Date().toISOString() });
+      let result;
+      try {
+        result = await options.executeSkill(skill, validateInputs(skill, configured[skill.id]), project.name);
+      } catch (error) {
+        result = { status: 'fail', summary: error.message };
+      }
+      await store.finishRun(run.id, result.status, result.summary);
+    }
   }
 
   // ---------- 定时调度（每日 HH:MM） ----------
   const firedToday = new Set();
   setInterval(() => {
-    const now = new Date();
-    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const dayKey = now.toISOString().slice(0, 10);
+    const now = new Date(Date.now() + 8 * 3600_000).toISOString();
+    const hhmm = now.slice(11, 16);
+    const dayKey = now.slice(0, 10);
     for (const project of store.listProjects()) {
       if (!project.enabled || !project.scheduleTime) continue;
       if (project.scheduleTime !== hhmm) continue;
       const key = `${dayKey}:${project.id}`;
       if (firedToday.has(key)) continue;
       firedToday.add(key);
-      void runProjectScheduled(project.id);
+      void runProjectScheduled(project.id).catch(error => console.warn('[dsh-project-manager] scheduled run failed:', error?.message));
     }
     if (firedToday.size > 500) firedToday.clear();
   }, SCAN_INTERVAL_MS).unref();
@@ -114,11 +77,11 @@ export function installHub(ctx, getService, options = {}) {
       return send(res, 200, {
         ok: true, csrf,
         projects: store.listProjects(),
-        skills: store.listSkills(),
+        skills: nativeSkills,
         mcpTemplate: MCP_TEMPLATE
       });
     }
-    if (!['api/projects', 'api/skills', 'api/params', 'api/run', 'api/runs'].includes(route)) {
+    if (!['api/projects', 'api/params', 'api/run', 'api/runs'].includes(route)) {
       return send(res, 404, { ok: false, error: '未知操作。' });
     }
     if (req.headers['x-dsh-pm-csrf'] !== csrf) return send(res, 403, { ok: false, error: '页面已过期，请刷新。' });
@@ -129,17 +92,14 @@ export function installHub(ctx, getService, options = {}) {
         if (req.method === 'PUT') return send(res, 200, { ok: true, project: await store.updateProject(body.id, body) });
         if (req.method === 'DELETE') { await store.deleteProject(body.id); return send(res, 200, { ok: true }); }
       }
-      if (route === 'api/skills') {
-        if (req.method === 'POST') return send(res, 200, { ok: true, skill: await store.createSkill(body) });
-        if (req.method === 'PUT') return send(res, 200, { ok: true, skill: await store.updateSkill(body.id, body) });
-        if (req.method === 'DELETE') { await store.deleteSkill(body.id); return send(res, 200, { ok: true }); }
-      }
       if (route === 'api/params' && req.method === 'GET') {
         const projectId = new URL(req.url, 'http://x').searchParams.get('projectId');
         return send(res, 200, { ok: true, params: store.getParams(projectId) });
       }
       if (route === 'api/params' && req.method === 'POST') {
-        await store.setParams(body.projectId, body.skillId, body.params);
+        const skill = nativeSkills.find(item => item.id === body.skillId);
+        if (!skill) return send(res, 404, { ok: false, error: 'Skill 不存在。' });
+        await store.setParams(body.projectId, skill.id, validateInputs(skill, body.params));
         return send(res, 200, { ok: true });
       }
       if (route === 'api/run' && req.method === 'GET') {
@@ -147,11 +107,7 @@ export function installHub(ctx, getService, options = {}) {
         if (!run) return send(res, 404, { ok: false, error: '记录不存在。' });
         return send(res, 200, { ok: true, run });
       }
-      if (route === 'api/run' && req.method === 'POST') {
-        const run = await runSkill(body.projectId, body.skillId, 'manual');
-        if (!run) return send(res, 404, { ok: false, error: '项目或技能不存在。' });
-        return send(res, 200, { ok: true, run });
-      }
+
       if (route === 'api/runs' && req.method === 'GET') {
         return send(res, 200, { ok: true, runs: await store.listRuns({ projectId: new URL(req.url, 'http://x').searchParams.get('projectId') || undefined }) });
       }
@@ -197,5 +153,5 @@ export function installHub(ctx, getService, options = {}) {
   });
 
   void store.ready().catch(error => console.warn('[dsh-project-manager] store init failed:', error?.message));
-  return { store, runSkill };
+  return { store };
 }

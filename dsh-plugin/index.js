@@ -1,4 +1,5 @@
 import { installHub } from './hub.js';
+import { installNativeSkills } from './native-skills.js';
 
 export const inject = [];
 
@@ -12,7 +13,8 @@ function getOptionalService(ctx, name) {
 
 export function apply(ctx) {
   const lookup = name => getOptionalService(ctx, name);
-  const hub = installHub(ctx, lookup);
+  const executeSkill = installNativeSkills(ctx, lookup);
+  const hub = installHub(ctx, lookup, { executeSkill });
   ctx.effect?.(() => () => {}, 'dsh-project-manager:installed');
   return hub;
 }

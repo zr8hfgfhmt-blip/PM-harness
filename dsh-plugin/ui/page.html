@@ -11,7 +11,7 @@
   <h1>DSH 项目管理</h1>
   <nav class="tabs">
     <button data-tab="projects" class="active">项目</button>
-    <button data-tab="skills">技能</button>
+    <button data-tab="skills" disabled>Skill 参数</button>
     <button data-tab="runs">运行记录</button>
   </nav>
 </header>
@@ -44,34 +44,15 @@
   <!-- 技能 -->
   <section id="tab-skills" hidden>
     <div class="card">
-      <h2 id="skill-form-title">新建技能</h2>
-      <input type="hidden" id="s-id">
-      <div class="row"><div class="col col-sm"><label>技能名 *</label><input id="s-name"></div>
-      <div class="col"><label>说明</label><input id="s-desc"></div></div>
-      <div class="row"><div class="col">
-        <label>执行命令（shell，支持 {{参数名}} 与 {{project}} 占位符）*</label>
-        <textarea id="s-command" rows="3" spellcheck="false"></textarea>
-      </div></div>
-      <div class="row right">
-        <button class="btn ghost" id="s-reset">重置</button>
-        <button class="btn primary" id="s-save">保存技能</button>
-      </div>
-      <div class="err" id="s-err"></div>
-    </div>
-    <div class="card"><h2>技能列表</h2><table id="skill-table"></table></div>
-    <div class="card">
       <h2>项目技能参数（统一配置）</h2>
       <div class="row">
         <div class="col col-sm"><label>项目</label><select id="cfg-project"></select></div>
         <div class="col col-sm"><label>技能</label><select id="cfg-skill"></select></div>
       </div>
-      <div class="row"><div class="col">
-        <label>参数（JSON 对象，键对应命令里的 {{键}}）</label>
-        <textarea id="cfg-params" rows="6" spellcheck="false" placeholder='{"jira_key": "B3F", "date": "2026-12-07"}'></textarea>
-      </div></div>
+      <div class="row" id="cfg-fields"></div>
+      <p class="muted">保存后按项目定时设置生成预览，不发送邮件。</p>
       <div class="row right">
-        <button class="btn primary" id="cfg-save">保存参数</button>
-        <button class="btn ok" id="cfg-run">立即运行</button>
+        <button class="btn primary" id="cfg-save" disabled>保存参数</button>
       </div>
       <div class="err" id="cfg-err"></div>
     </div>

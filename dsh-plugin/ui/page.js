@@ -7,19 +7,19 @@ let mcpTemplate = null;
 
 // 在 DSH 侧栏 iframe 内，必须以宿主页面地址为基准拼相对路径（ppm-harness 同款），
 // 否则 /ppm/api/... 绝对根路径会被 OpenSandbox Ingress 当成 /desktop/<uuid>/ 之外的路由误解析。
-let API_BASE = '/dsh-pm/api/';
+let API_BASE = '/dsh-pm/';
 try {
   if (window.self !== window.top) {
     API_BASE = new URL('./ppm/api/dsh-pm/', window.parent.location.href).href;
   }
-} catch { API_BASE = '/dsh-pm/api/'; }
+} catch { API_BASE = '/dsh-pm/'; }
 
 async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(API_BASE + path.replace(/^\//, ''), {
     method,
     headers: {
       'content-type': 'application/json',
-      ...(method !== 'GET' ? { 'x-dsh-pm-csrf': CSRF } : {})
+      ...(CSRF ? { 'x-dsh-pm-csrf': CSRF } : {})
     },
     body: body ? JSON.stringify(body) : undefined
   });
@@ -48,10 +48,8 @@ function updateTabGate() {
   const hasProject = projects.length > 0;
   for (const btn of document.querySelectorAll('.tabs button')) {
     const gated = ['skills', 'runs'].includes(btn.dataset.tab);
-    btn.disabled = gated && !hasProject;
-    btn.title = btn.disabled ? '请先创建一个项目' : '';
-    btn.style.opacity = btn.disabled ? '0.45' : '';
-    btn.style.cursor = btn.disabled ? 'not-allowed' : '';
+    btn.hidden = gated && !hasProject;
+    btn.disabled = btn.hidden;
   }
   if (!hasProject) {
     const active = document.querySelector('.tabs button.active');
@@ -81,7 +79,7 @@ $('modal-close').onclick = () => { $('modal').hidden = true; };
 async function showRun(id) {
   try {
     const { run } = await api(`api/run?id=${encodeURIComponent(id)}`);
-    $('modal-content').textContent = `[${run.status}] ${run.command}\n\n${run.output || '(暂无输出)'}`;
+    $('modal-content').textContent = `[${run.status}] ${run.skillName}\n\n${run.output || '(暂无输出)'}`;
     $('modal').hidden = false;
   } catch (e) { alert(e.message); }
 }
@@ -160,88 +158,68 @@ function resetProjectForm() {
 }
 
 // ---------- 技能 ----------
-function skillRow(s) {
-  return `<tr>
-    <td><b>${esc(s.name)}</b><br><span class="muted">${esc(s.description || '')}</span></td>
-    <td><code>${esc(s.command)}</code></td>
-    <td>
-      <button class="btn ghost sm" data-act="edit" data-id="${s.id}">编辑</button>
-      <button class="btn danger sm" data-act="del" data-id="${s.id}">删除</button>
-    </td></tr>`;
-}
-
 function renderSkills() {
-  $('skill-table').innerHTML = skills.length
-    ? `<tr><th>技能</th><th>命令</th><th>操作</th></tr>` + skills.map(skillRow).join('')
-    : '<tr><td class="empty">暂无技能。</td></tr>';
-  $('cfg-skill').innerHTML = skills.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
-  onCfgChange();
+  $('cfg-skill').innerHTML = skills.map(s => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join('');
+  void onCfgChange();
 }
 
-$('skill-table').addEventListener('click', e => {
-  const btn = e.target.closest('button'); if (!btn) return;
-  const s = skills.find(x => x.id === btn.dataset.id);
-  if (btn.dataset.act === 'edit') {
-    $('skill-form-title').textContent = `编辑技能：${s.name}`;
-    $('s-id').value = s.id; $('s-name').value = s.name;
-    $('s-desc').value = s.description || ''; $('s-command').value = s.command;
-    $('s-err').textContent = '';
-  } else if (btn.dataset.act === 'del') {
-    if (confirm(`确认删除技能「${s.name}」？`)) {
-      api('api/skills', { method: 'DELETE', body: { id: s.id } })
-        .then(refresh).catch(err => alert(err.message));
-    }
-  }
-});
-
-$('s-save').onclick = async () => {
-  $('s-err').textContent = '';
-  const data = {
-    id: $('s-id').value || undefined,
-    name: $('s-name').value, description: $('s-desc').value, command: $('s-command').value
-  };
-  try {
-    if (data.id) await api('api/skills', { method: 'PUT', body: data });
-    else await api('api/skills', { method: 'POST', body: data });
-    resetSkillForm(); await refresh();
-  } catch (e) { $('s-err').textContent = e.message; }
-};
-$('s-reset').onclick = resetSkillForm;
-function resetSkillForm() {
-  $('skill-form-title').textContent = '新建技能';
-  $('s-id').value = ''; $('s-name').value = ''; $('s-desc').value = ''; $('s-command').value = '';
-  $('s-err').textContent = '';
-}
-
-// ---------- 参数 & 运行 ----------
+let cfgRevision = 0;
 async function onCfgChange() {
+  const revision = ++cfgRevision;
   const pid = $('cfg-project').value, sid = $('cfg-skill').value;
-  if (!pid || !sid) { $('cfg-params').value = '{}'; return; }
+  const skill = skills.find(item => item.id === sid);
+  $('cfg-fields').replaceChildren();
+  $('cfg-save').disabled = true;
+  $('cfg-err').textContent = '';
+  if (!pid || !skill) return;
   try {
-    const { params } = await api(`api/params?projectId=${pid}`);
-    $('cfg-params').value = JSON.stringify((params || {})[sid] || {}, null, 2);
-  } catch { $('cfg-params').value = '{}'; }
+    const { params } = await api(`api/params?projectId=${encodeURIComponent(pid)}`);
+    if (revision !== cfgRevision) return;
+    const saved = params?.[sid] || {};
+    for (const field of skill.fields) {
+      const label = document.createElement('label');
+      label.className = 'col';
+      label.textContent = field.label + (field.required ? ' *' : '');
+      const input = document.createElement(field.options ? 'select' : 'input');
+      if (field.options) {
+        input.add(new Option('自动判定', ''));
+        for (const value of field.options) input.add(new Option(value, value));
+      } else {
+        input.type = field.type;
+        if (field.type === 'number') { input.min = '0'; input.step = 'any'; }
+      }
+      input.dataset.field = field.key;
+      input.required = field.required;
+      input.value = saved[field.key] ?? (field.key === 'project_name' ? projects.find(p => p.id === pid)?.name || '' : '');
+      label.append(input);
+      $('cfg-fields').append(label);
+    }
+    $('cfg-save').disabled = false;
+  } catch (error) {
+    if (revision === cfgRevision) $('cfg-err').textContent = `读取参数失败：${error.message}`;
+  }
 }
 $('cfg-project').onchange = onCfgChange;
 $('cfg-skill').onchange = onCfgChange;
 
 $('cfg-save').onclick = async () => {
+  const revision = cfgRevision;
+  const projectId = $('cfg-project').value, skillId = $('cfg-skill').value;
+  const params = {};
   $('cfg-err').textContent = '';
+  for (const input of $('cfg-fields').querySelectorAll('[data-field]')) {
+    if (!input.reportValidity()) return;
+    if (input.value.trim()) params[input.dataset.field] = input.type === 'number' ? input.valueAsNumber : input.value.trim();
+  }
+  $('cfg-save').disabled = true;
   try {
-    const params = JSON.parse($('cfg-params').value || '{}');
-    await api('api/params', { method: 'POST', body: { projectId: $('cfg-project').value, skillId: $('cfg-skill').value, params } });
-    $('cfg-err').textContent = '已保存。';
-    setTimeout(() => { $('cfg-err').textContent = ''; }, 2000);
-  } catch (e) { $('cfg-err').textContent = `保存失败：${e.message}`; }
-};
-
-$('cfg-run').onclick = async () => {
-  $('cfg-err').textContent = '';
-  try {
-    await api('api/run', { method: 'POST', body: { projectId: $('cfg-project').value, skillId: $('cfg-skill').value } });
-    $('cfg-err').textContent = '已触发运行，请到「运行记录」查看结果。';
-    setTimeout(() => { $('cfg-err').textContent = ''; }, 3000);
-  } catch (e) { $('cfg-err').textContent = e.message; }
+    await api('api/params', { method: 'POST', body: { projectId, skillId, params } });
+    if (revision === cfgRevision) $('cfg-err').textContent = '参数已保存。';
+  } catch (error) {
+    if (revision === cfgRevision) $('cfg-err').textContent = `保存失败：${error.message}`;
+  } finally {
+    if (revision === cfgRevision) $('cfg-save').disabled = false;
+  }
 };
 
 // ---------- 运行记录 ----------

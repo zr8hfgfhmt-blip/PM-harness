@@ -32,30 +32,9 @@ export const MCP_TEMPLATE = {
   }
 };
 
-const DEFAULT_SKILLS = [
-  {
-    id: 'skill-daily-report',
-    name: 'daily-report',
-    description: '项目日报推送：按相位（FC/SR4A/SR5）拉取 JIRA 指标生成日报。参数：project(项目KEY)、phase(fc|sr4a|sr5)、source(rest|mcp|cache)、extra(如 --send --record)',
-    command: 'python "{{cwd}}/skills/daily-report/scripts/daily_report.py" --project {{project}} --phase {{phase}} --source {{source}} {{extra}}'
-  },
-  {
-    id: 'skill-bug-follow-up',
-    name: 'bug-follow-up',
-    description: 'AI Bug 跟催：按 Block 维度筛选缺陷并催办（Outlook/SMTP/notify 三通道）。参数：project(项目KEY)、mode(follow|daily)、extra(如 --test --dry-run)',
-    command: 'python "{{cwd}}/skills/bug-follow-up/bug_email_sender.py" {{mode}} --project {{project}} {{extra}}'
-  },
-  {
-    id: 'example-daily-report',
-    name: 'example-daily-report',
-    description: '示例技能：把 command 换成你实际要执行的命令，{{project}} 会被替换为项目名，{{key}} 替换为项目参数。',
-    command: 'echo "run daily report for {{project}}"'
-  }
-];
-
 export function createStore(dataDir) {
   const file = name => path.join(dataDir, name);
-  let cache = { projects: [], skills: null, params: {} };
+  const cache = { projects: [], params: {} };
   let loaded = false;
 
   async function load() {
@@ -63,14 +42,12 @@ export function createStore(dataDir) {
     await ensurePrivateDirectory(dataDir);
     await ensurePrivateDirectory(path.join(dataDir, 'runs'));
     cache.projects = await readPrivateJson(file('projects.json'), { missing: [] });
-    cache.skills = await readPrivateJson(file('skills.json'), { missing: null }) ?? DEFAULT_SKILLS;
     cache.params = await readPrivateJson(file('params.json'), { missing: {} });
     loaded = true;
   }
 
   const persist = {
     projects: () => writePrivateJson(file('projects.json'), cache.projects),
-    skills: () => writePrivateJson(file('skills.json'), cache.skills),
     params: () => writePrivateJson(file('params.json'), cache.params)
   };
 
@@ -130,46 +107,11 @@ export function createStore(dataDir) {
       await Promise.all([persist.projects(), persist.params()]);
     },
 
-    listSkills() { return cache.skills; },
-    async createSkill(input) {
-      await load();
-      const name = String(input.name || '').trim();
-      if (!name) throw new Error('技能名不能为空。');
-      if (cache.skills.some(s => s.name === name)) throw new Error('技能名已存在。');
-      if (!String(input.command || '').trim()) throw new Error('执行命令不能为空。');
-      const skill = {
-        id: randomUUID(), name,
-        description: String(input.description || ''),
-        command: String(input.command)
-      };
-      cache.skills.push(skill);
-      await persist.skills();
-      return skill;
-    },
-    async updateSkill(id, input) {
-      await load();
-      const skill = cache.skills.find(s => s.id === id);
-      if (!skill) throw new Error('技能不存在。');
-      Object.assign(skill, {
-        name: String(input.name || '').trim() || skill.name,
-        description: String(input.description || ''),
-        command: String(input.command || skill.command)
-      });
-      await persist.skills();
-      return skill;
-    },
-    async deleteSkill(id) {
-      await load();
-      cache.skills = cache.skills.filter(s => s.id !== id);
-      for (const pid of Object.keys(cache.params)) delete cache.params[pid]?.[id];
-      await Promise.all([persist.skills(), persist.params()]);
-    },
-
     getParams(projectId) { return cache.params[projectId] || {}; },
     async setParams(projectId, skillId, params) {
       await load();
       if (!cache.projects.some(p => p.id === projectId)) throw new Error('项目不存在。');
-      if (!cache.skills.some(s => s.id === skillId)) throw new Error('技能不存在。');
+      if (!['skill-daily-report', 'skill-bug-follow-up'].includes(skillId)) throw new Error('技能不存在。');
       if (!cache.params[projectId]) cache.params[projectId] = {};
       cache.params[projectId][skillId] = params || {};
       await persist.params();
@@ -205,6 +147,7 @@ export function createStore(dataDir) {
       return runs;
     },
     async getRun(id) {
+      if (typeof id !== 'string' || !/^[a-z0-9]+-[a-f0-9]{8}$/.test(id)) return null;
       return readPrivateJson(path.join(dataDir, 'runs', `${id}.json`), { missing: null });
     }
   };
